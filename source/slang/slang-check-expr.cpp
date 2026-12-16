@@ -9593,7 +9593,27 @@ Val* SemanticsExprVisitor::checkTypeModifier(Modifier* modifier, Type* type)
     }
     else
     {
-        // TODO: more complete error message here
+        // Consider this input:
+        //
+        //     struct Foo : IFoo
+        //     {
+        //         property override float3 X { get; }
+        //     };
+        //
+        // The parser attaches the modifiers that precede a type to the type
+        // specifier even when they are not type modifiers, and relies on
+        // semantic checking to diagnose the misplaced ones (see
+        // `_applyModifiersToTypeSpec` in slang-parser.cpp). A modifier that
+        // isn't a `TypeModifier` therefore only reaches this function because
+        // of how the user wrote their code, so we diagnose it like any other
+        // misplaced modifier. A `TypeModifier` we don't know about, in
+        // contrast, means the compiler itself is missing support, so it stays
+        // an internal error.
+        if (!as<TypeModifier>(modifier))
+        {
+            getSink()->diagnose(Diagnostics::ModifierNotAllowed{.modifier = modifier});
+            return nullptr;
+        }
         getSink()->diagnose(Diagnostics::Unexpected{
             .message = "unknown type modifier in semantic checking",
             .location = modifier->loc});
